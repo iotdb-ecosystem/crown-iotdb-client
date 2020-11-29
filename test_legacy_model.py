@@ -3,7 +3,7 @@ from faker.generator import Generator
 from crown import *
 import datetime
 DATABASENAME = 'legacy_test'
-HOST = '121.36.56.117'
+HOST = 'localhost'
 db = legacyDatabase(DATABASENAME,host=HOST)
 # def test_faker(faker):
 #     """Faker factory is a fixture."""
