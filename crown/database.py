@@ -1,7 +1,7 @@
 import threading
 from .common import *
 from .query import *
-from .engines.legacyrestful import legacy_resetful
+from .eng_legacyrestful import legacy_resetful
 class Database(object):
     commit_select = False
     compiler_class = QueryCompiler
