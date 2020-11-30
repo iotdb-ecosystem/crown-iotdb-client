@@ -3,8 +3,8 @@ from faker.generator import Generator
 from crown import *
 import datetime
 DATABASENAME = 'legacy_test'
-HOST = '121.36.56.117'
-db = legacyDatabase(DATABASENAME,host=HOST,user="root",passwd="msl110918")
+HOST = 'localhost'
+db = legacyDatabase(DATABASENAME,host=HOST,user="root",passwd="legacydata")
 class AllField(Model):
         name_float = FloatField(column_name='nf1')
         name_double = DoubleField()
