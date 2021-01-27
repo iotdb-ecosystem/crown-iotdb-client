@@ -13,7 +13,7 @@ DATABASENAME = 'legacy_test'
 HOST = '121.36.56.117'
 PORT = 6041
 # 默认端口 6041，默认用户名：root,默认密码：legacydata
-db = legacyDatabase(DATABASENAME,host=HOST)
+db = legacyDatabase(DATABASENAME,host=HOST,passwd="legacydata")
 class AllField(Model):
         name_float = FloatField(db_column='nf1')
         name_double = DoubleField()
