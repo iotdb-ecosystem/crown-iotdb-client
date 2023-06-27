@@ -4,8 +4,8 @@ crown
 crown is a simple and small ORM forlegacy(TSDB) 
 
 * python 3.0 up
-* legacy 2.0.8 up
-
+* legacy 3.0.0 up with version 0.3.0
+* legacy 2.0.0 up with version 0.1.7
 
 Installing
 ----------------------

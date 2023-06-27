@@ -4,7 +4,8 @@ crown
 crown 是一个轻量级的针对时序数据（TSDB）legacy的ORM库。 
 
 * 需要python 3.0版本以上
-* 在legacy 2.0.8版本测试通过
+* 0.1.7版本在legacy 2版本测试通过
+* 0.3.0版本在legacy 3版本测试通过
 * 解决mac操作系统下没有原生python连接器的问题
 * 极大的降低了python程序员使用legacy技术门槛
 * 可以方便的将数据转换到numpy与pandas
