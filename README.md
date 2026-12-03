@@ -100,6 +100,21 @@ latest = Sensor.select().desc().one()
 db.close()
 ```
 
+## Smoke test against a real server
+
+The unit suite needs no server. To prove the write path end to end, `smoke/run.sh` starts the pinned
+`apache/iotdb:2.0.12-standalone` image with the REST service enabled, runs the live test against it and tears the
+container down again:
+
+```sh
+smoke/run.sh
+# REST already taken on 18080? use another host port:
+IOTDB_REST_PORT=18081 smoke/run.sh
+```
+
+The same script is the `smoke` job in CI, on `workflow_dispatch` and weekly. It writes a device, reads the row back and
+drops the database, so a passing run means the documented API really works against a released server.
+
 ## Project status
 
 Independent project. Maintained here; contributions and adoption inquiries are

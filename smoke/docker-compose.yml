@@ -1,0 +1,10 @@
+# Starts the pinned Apache IoTDB release with the REST service enabled.
+# Driven by smoke/run.sh, which generates the config file and sets the variables below.
+services:
+  iotdb:
+    image: ${IOTDB_IMAGE:-apache/iotdb:2.0.12-standalone}
+    ports:
+      - "${IOTDB_REST_PORT:-18080}:18080"
+    volumes:
+      - "${IOTDB_CONF_FILE:?run smoke/run.sh instead of calling compose directly}:/iotdb/conf/iotdb-system.properties:ro"
+    stop_grace_period: 30s
