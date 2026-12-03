@@ -1,0 +1,10 @@
+Crown IoTDB Client
+
+This product is derived from the crown ORM, an earlier 2020 project by
+'machine' (https://github.com/machine-w/crown), copyright (c) 2020 machine,
+licensed under the MIT License.
+
+The ORM core under crown/ comes from that project; crown/eng_iotdbrest.py,
+the IoTDB REST v2 backend, is new work in this repository.
+
+The upstream MIT license text is reproduced verbatim in licenses/MIT.txt.

@@ -1,5 +1,7 @@
 # Crown IoTDB Client
 
+English | [中文](README_ZH.md)
+
 An ORM-style Python client that maps model classes onto Apache IoTDB and talks
 to the server through the REST v2 API using the Tree data model.
 
@@ -105,11 +107,10 @@ db.close()
 
 ## Project status
 
-Independent project. Not an official Apache Software Foundation, Apache IoTDB
-or Timecho project, and not endorsed by them.
+Independent project. Maintained here; contributions and adoption inquiries are
+welcome.
 
 ## License
 
-MIT - see [LICENSE](LICENSE). Copyright (c) 2020 machine. This repository
-derives from the crown ORM (https://github.com/machine-w/crown, MIT) and adds
-the IoTDB REST v2 backend; the MIT text is kept unmodified.
+Apache-2.0 - see [LICENSE](LICENSE). Derived from the crown ORM by 'machine'
+(2020, MIT); see [NOTICE](NOTICE) and licenses/MIT.txt.
