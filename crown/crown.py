@@ -4,11 +4,6 @@ from .database import *
 from .query import *
 import re
 from datetime import datetime
-# __all__ = [
-#     'IntegerField', 'BigIntegerField', 'PrimaryKeyField', 'FloatField', 'DoubleField',
-#     'DateTimeField','BooleanField', 'Model', 'DoesNotExist',  'Field','SmallIntegerField',
-#     'TinyIntegerField','NCharField','BinaryField','legacyDatabase','SuperModel'
-# ]
 class ModelOptions(object):
     def __init__(self, cls, database=None, db_table=None,
                  order_by=None, primary_key=None):

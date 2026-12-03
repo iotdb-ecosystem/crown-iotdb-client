@@ -57,11 +57,6 @@ CI runs exactly that command. `test_iotdb.py` is fully offline: it replaces
 the HTTP session with a fake, so no IoTDB server is needed and responses are
 asserted field by field.
 
-This repository also carries `test_legacy_db.py`, `test_legacy_model.py` and
-`test_legacy_supermodel.py`. They open a legacy connection to a hard-coded
-remote host at import time and therefore cannot run in CI; they cover the
-legacy legacy backend, not the IoTDB path.
-
 ## Configuration
 
 `IoTDBDatabase(database, **options)`; `database` is a Tree path such as

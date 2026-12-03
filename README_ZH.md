@@ -54,10 +54,6 @@ python -m pytest -q test_iotdb.py
 CI 运行的就是这条命令。`test_iotdb.py` 完全离线：它用假对象替换 HTTP 会话，
 因此不需要 IoTDB 服务端，并逐字段断言返回结果。
 
-仓库中还包含 `test_legacy_db.py`、`test_legacy_model.py` 和
-`test_legacy_supermodel.py`。它们在导入时就会连接硬编码的远程 legacy 主机，
-因此无法在 CI 中运行；它们覆盖的是遗留的 legacy 后端，而不是 IoTDB 路径。
-
 ## 配置
 
 `IoTDBDatabase(database, **options)`；`database` 是形如 `root.sg` 的 Tree 路径，

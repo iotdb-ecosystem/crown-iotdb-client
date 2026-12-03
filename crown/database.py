@@ -192,16 +192,6 @@ class Database(object):
         return self.execute_sql(qc.change_tag_name(model_class,name,newname))
     def raw_sql(self, sql, *params):
         return self.execute_sql(sql.replace("?", "{}"),params)
-class legacyDatabase(Database):
-    def _connect(self, database, version=3,**kwargs):
-        if version ==2:
-            from .eng_legacyrestful import legacy_resetful
-            return legacy_resetful.connect(database=database, **kwargs)
-        elif version ==3:
-            from .eng_legacyrestful3 import legacy_resetful
-            return legacy_resetful.connect(database=database, **kwargs)
-
-
 class IoTDBQueryCompiler(QueryCompiler):
     """Compile Crown models to Apache IoTDB's Tree SQL dialect."""
 
@@ -489,4 +479,4 @@ class IoTDBDatabase(Database):
         raise NotImplementedError('IoTDB Tree does not support tag fields')
 
 
-default_database = legacyDatabase('demo',host='localhost')
+default_database = IoTDBDatabase('root.demo')

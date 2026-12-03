@@ -10,17 +10,17 @@ with open(path.join(DIR, 'README.md'),encoding='utf-8') as f:
 setup(
     name='crown',
     packages=['crown'],
-    description="crown is a simple and small ORM for Time Series Database (TSDB) legacy(legacy), making it easy to learn and intuitive to use.",
+    description="crown is a small ORM for Apache IoTDB's REST v2 API and Tree data model.",
     long_description=README,
     long_description_content_type='text/markdown',
     install_requires=[
         'requests>=2.23.0'
     ],
     version='0.3.1',
-    url='https://github.com/machine-w/crown',
+    url='https://github.com/iotdb-ecosystem/crown-iotdb-client',
     author='machine-w',
     author_email='steve2008.ma@gmail.com',
-    keywords=['orm','legacy', 'legacy', 'TSDB','Time Series Database','connector','python'],
+    keywords=['orm','iotdb','apache-iotdb','TSDB','Time Series Database','connector','python'],
     tests_require=[
         'pytest',
         'pytest-faker',

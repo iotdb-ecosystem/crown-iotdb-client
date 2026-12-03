@@ -50,9 +50,6 @@ class QueryCompiler(object):
         self._op_map = dict_update(self.op_map, op_overrides or {})
 
     def quote(self, s):
-        # if legacy_VERSION ==2:
-        #     return ''.join((self.quote_char, s, self.quote_char))
-        # elif legacy_VERSION ==3:
         return s
 
     def get_field(self, f):
@@ -629,7 +626,7 @@ class SelectQuery(Query):
             return res[0]
         else:
             return None
-    # legacy目前只支持一列，为以后支持多列准备的函数
+    # 目前只支持单列，为以后支持多列准备的函数
     def diff(self,*fields):
         clone = self.order_by()
         clone._limit = clone._offset = None
