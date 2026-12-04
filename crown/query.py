@@ -339,6 +339,8 @@ class QueryResultWrapper(list):
             col = self.cursor.head[i]
             if col in model._meta.columns:
                 cols.append((i, model._meta.columns[col]))
+            elif model._tags and col in model._tags.columns:
+                cols.append((i, model._tags.columns[col]))
             else:
                 non_cols.append((i, col))
         self._cols = cols

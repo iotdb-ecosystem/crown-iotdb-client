@@ -11,6 +11,8 @@
 
 - 把一个 `Model` 子类映射为一个 IoTDB 设备，普通字段映射为测点，
   `PrimaryKeyField` 映射为 `time` 列。
+- Table 模式下，一个 `Model` 子类映射为一张表；`Meta` 中声明的字段作为标签列，
+  模型属性作为数据列，`PrimaryKeyField` 映射为 `time` 列。
 - 编译查询、插入和 `CREATE TIMESERIES` DDL，对所有参数做转义，然后把 SQL 发送到
   `POST /rest/v2/query`（读取）或 `POST /rest/v2/nonQuery`（写入与 DDL）。
 - 使用 HTTP Basic 认证，支持 `https`、`verify`、`timeout`，并按配置的
@@ -22,11 +24,11 @@
 | 组件 | 支持情况 |
 | --- | --- |
 | Apache IoTDB 服务端 | 2.0.x，且已启用 REST v2 服务（默认端口 `18080`） |
-| 数据模型 | Tree（`root.<database>.<device>.<measurement>`） |
-| 协议 | HTTP REST v2：`/rest/v2/query` 与 `/rest/v2/nonQuery`，Basic 认证 |
+| 数据模型 | Tree（`root.<database>.<device>.<measurement>`）和 Table |
+| 协议 | Tree 使用 REST v2；Table 使用 REST v1；均支持 Basic 认证 |
 | Python | 3.9 和 3.12（两者均在 CI 中运行） |
 
-唯一的运行时依赖是 `requests>=2.23.0`。本项目不实现 Table 数据模型，也不实现
+唯一的运行时依赖是 `requests>=2.23.0`。本项目不实现
 跨多个 REST 请求的事务：服务端在收到写入后立即提交，因此 `commit()` 与
 `rollback()` 无法撤销已完成的写入。
 
@@ -69,11 +71,18 @@ CI 运行的就是这条命令。`test_iotdb.py` 完全离线：它用假对象�
 | `verify` | `True` | 是否校验 TLS 证书 |
 | `timestamp_precision` | `ms` | `ms`、`us` 或 `ns`；必须与服务端一致 |
 | `row_limit` | `10000` | 为正数时随查询发送；`-1` 表示不发送 |
+| `model` | `tree` | `tree` 或 `table` |
 
 ```python
 db = IoTDBDatabase('root.sg', host='127.0.0.1', port=18080,
                    user='root', passwd='root', timeout=10,
                    timestamp_precision='ms', row_limit=-1)
+```
+
+Table 模式应传入当前数据库名，并显式设置 `model='table'`。例如：
+
+```python
+db = IoTDBDatabase('telemetry', model='table')
 ```
 
 ## 用法

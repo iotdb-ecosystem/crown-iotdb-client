@@ -1,3 +1,4 @@
+import re
 import threading
 from .common import *
 from .query import *
@@ -193,7 +194,7 @@ class Database(object):
     def raw_sql(self, sql, *params):
         return self.execute_sql(sql.replace("?", "{}"),params)
 class IoTDBQueryCompiler(QueryCompiler):
-    """Compile Crown models to Apache IoTDB's Tree SQL dialect."""
+    """Compile Crown models to either supported SQL dialect."""
 
     field_map = {
         'int': 'INT32',
@@ -212,7 +213,8 @@ class IoTDBQueryCompiler(QueryCompiler):
 
     def parse_expr(self, expr, alias_map=None):
         if isinstance(expr, PrimaryKeyField):
-            sql = 'Time'
+            database = getattr(expr.model_class._meta.database, 'model', 'tree')
+            sql = 'time' if database == 'table' else 'Time'
             if expr._alias:
                 sql += ' AS {}'.format(expr._alias)
             if expr.negated:
@@ -222,15 +224,16 @@ class IoTDBQueryCompiler(QueryCompiler):
 
     def parse_select_query(self, query, start=1, alias_map=None):
         model = query.model_class
+        table_model = getattr(model._meta.database, 'model', 'tree') == 'table'
         if query._interval is not None:
             raise NotImplementedError('Crown interval/fill syntax is not supported by this adapter')
-        if query._group_by:
+        if query._group_by and not table_model:
             raise NotImplementedError('Crown field grouping is not supported by IoTDB Tree SQL')
         if query._offset and query._limit is None:
             raise NotImplementedError('IoTDB OFFSET requires an explicit LIMIT')
         for clause in query._order_by or ():
             ordered = getattr(clause, 'param', clause)
-            if not isinstance(ordered, PrimaryKeyField):
+            if not table_model and not isinstance(ordered, PrimaryKeyField):
                 raise NotImplementedError('IoTDB Tree ordering is supported on Time only')
         parts = ['SELECT']
         if query._distinct:
@@ -240,14 +243,17 @@ class IoTDBQueryCompiler(QueryCompiler):
         params = []
         for expr in query._select:
             if isinstance(expr, PrimaryKeyField):
-                # IoTDB returns the timestamp vector with every raw series.
-                continue
+                if table_model:
+                    selections.append('time AS {}'.format(expr._alias or expr.db_column))
+                # Tree queries return the timestamp vector with every raw series.
+                else:
+                    continue
             else:
                 parsed, expr_params = self.parse_expr(expr, alias_map)
                 selections.append(parsed)
                 params.extend(expr_params)
         parts.append(', '.join(selections) if selections else '*')
-        parts.append('FROM %s' % self.quote(model._meta.db_table))
+        parts.append('FROM %s' % self.quote(self._table_name(model)))
 
         where, where_params = self.parse_query_node(query._where, alias_map)
         if where:
@@ -297,8 +303,40 @@ class IoTDBQueryCompiler(QueryCompiler):
             sets.append((column, value_sql))
             params.extend(value_params)
         return ('INSERT INTO {}({}) VALUES ({})'.format(
-            self.quote(model._meta.db_table), ', '.join(columns),
+            self.quote(self._table_name(model)), ', '.join(columns),
             ', '.join(value for _, value in sets)), params)
+
+    @staticmethod
+    def _table_name(model):
+        name = model._meta.db_table
+        if getattr(model._meta.database, 'model', 'tree') == 'table':
+            return name.rsplit('.', 1)[-1]
+        return name
+
+    def _table_type(self, field):
+        data_type = self.get_field(field.get_db_field())
+        if data_type == 'TEXT':
+            return 'STRING'
+        return data_type
+
+    def parse_table_schema(self, model_class, safe=False):
+        table_name = self._table_name(model_class)
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', table_name):
+            raise ValueError('Table name must be a simple SQL identifier')
+        columns = ['time TIMESTAMP TIME']
+        if model_class._tags:
+            for field in model_class._tags.get_fields():
+                if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', field.db_column):
+                    raise ValueError('Column name must be a simple SQL identifier')
+                columns.append('{} {} TAG'.format(field.db_column, self._table_type(field)))
+        for field in model_class._meta.get_fields():
+            if isinstance(field, PrimaryKeyField):
+                continue
+            if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', field.db_column):
+                raise ValueError('Column name must be a simple SQL identifier')
+            columns.append('{} {} FIELD'.format(field.db_column, self._table_type(field)))
+        prefix = 'CREATE TABLE IF NOT EXISTS' if safe else 'CREATE TABLE'
+        return '{} {} ({})'.format(prefix, table_name, ', '.join(columns))
 
     def create_timeseries(self, path, field, safe=False):
         prefix = 'CREATE TIMESERIES'
@@ -318,21 +356,30 @@ class IoTDBQueryCompiler(QueryCompiler):
         raise NotImplementedError('IoTDB Tree does not support this table operation')
 
     def parse_create_table(self, model_class, safe=False):
+        if getattr(model_class._meta.database, 'model', 'tree') == 'table':
+            return self.parse_table_schema(model_class, safe=safe)
         raise NotImplementedError('Use IoTDBDatabase.create_table to create Tree measurements')
 
 
 class IoTDBDatabase(Database):
-    """Apache IoTDB REST v2 database using the Tree data model.
+    """Apache IoTDB database using the Tree or Table data model.
 
-    Crown's ``database`` is an IoTDB storage-group path (for example
-    ``root.sg``); each Crown model maps to a device below that path.
+    In Tree mode, Crown's ``database`` is a storage-group path. In Table mode,
+    it is the selected database and each Crown model maps to one table.
     """
 
     compiler_class = IoTDBQueryCompiler
 
+    def init(self, database, model='tree', **connect_kwargs):
+        model = str(model).lower()
+        if model not in ('tree', 'table'):
+            raise ValueError('model must be tree or table')
+        self.model = model
+        super(IoTDBDatabase, self).init(database, **connect_kwargs)
+
     def _connect(self, database, **kwargs):
         from .eng_iotdbrest import iotdb_rest
-        return iotdb_rest.connect(database=database, **kwargs)
+        return iotdb_rest.connect(database=database, model=self.model, **kwargs)
 
     def execute(self, query):
         sql, params = query.sql(self.get_compiler())
@@ -386,6 +433,15 @@ class IoTDBDatabase(Database):
         return self.databases
 
     def get_tables(self):
+        if self.model == 'table':
+            res = self.execute_sql('SHOW TABLES', require_commit=False)
+            tables = {}
+            for row in res.data:
+                if row:
+                    name = str(row[0]).strip()
+                    tables[name] = dict(zip(res.head, row))
+            self.tables = tables
+            return self.tables
         res = self.execute_sql('SHOW DEVICES {}.**'.format(self.database), require_commit=False)
         tables = {}
         for row in res.data:
@@ -397,7 +453,7 @@ class IoTDBDatabase(Database):
         return self.tables
 
     def table_exists(self, model_class):
-        path = model_class._meta.db_table
+        path = self.get_compiler()._table_name(model_class)
         tables = self.get_tables()
         return path in tables or path.lower() in {name.lower() for name in tables}
 
@@ -405,6 +461,9 @@ class IoTDBDatabase(Database):
         raise NotImplementedError('IoTDB Tree does not support this model operation')
 
     def create_table(self, model_class, safe=False):
+        if self.model == 'table':
+            self.execute_sql(self.get_compiler().parse_table_schema(model_class, safe=safe))
+            return True
         if model_class._tags:
             raise NotImplementedError('IoTDB Tree models do not support tag fields')
         fields = [field for field in model_class._meta.get_fields()
@@ -423,6 +482,13 @@ class IoTDBDatabase(Database):
         return True
 
     def drop_table(self, model_class, safe=False):
+        if self.model == 'table':
+            path = self.get_compiler()._table_name(model_class)
+            if safe and path.lower() not in {name.lower() for name in self.get_tables()}:
+                return True
+            prefix = 'DROP TABLE IF EXISTS' if safe else 'DROP TABLE'
+            self.execute_sql('{} {}'.format(prefix, path))
+            return True
         if model_class._tags:
             raise NotImplementedError('IoTDB Tree models do not support tag fields')
         path = model_class._meta.db_table
@@ -432,10 +498,16 @@ class IoTDBDatabase(Database):
         return True
 
     def describe_table(self, model_class):
+        if self.model == 'table':
+            return self.execute_sql('DESCRIBE {}'.format(
+                self.get_compiler()._table_name(model_class)), require_commit=False)
         return self._describe_device(model_class._meta.db_table,
                                      model_class._meta.primary_key.db_column)
 
     def describe_table_name(self, table_name):
+        if self.model == 'table':
+            name = str(table_name).rsplit('.', 1)[-1]
+            return self.execute_sql('DESCRIBE {}'.format(name), require_commit=False)
         path = table_name if str(table_name).startswith(self.database + '.') else '{}.{}'.format(
             self.database, table_name)
         return self._describe_device(path, 'ts')

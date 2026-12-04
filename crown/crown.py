@@ -234,6 +234,10 @@ class Model(metaclass=BaseModel):
                 if isinstance(value,datetime):
                     value = value.strftime("%Y-%m-%d %H:%M:%S.%f")
                 fdict.append({'obj':cls._meta.fields[field],'value':value})
+        if getattr(cls._meta.database, 'model', 'tree') == 'table' and cls._tags:
+            for field in cls._tags.get_field_names():
+                if field in insert:
+                    fdict.append({'obj':cls._tags.fields[field], 'value':insert[field]})
         return InsertQuery(cls, fdict).execute()
     def save(self):
         field_dict = dict(self._data)

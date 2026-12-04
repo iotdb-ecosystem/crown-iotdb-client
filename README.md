@@ -3,17 +3,19 @@
 English | [中文](README_ZH.md)
 
 An ORM-style Python client that maps model classes onto Apache IoTDB and talks
-to the server through the REST v2 API using the Tree data model.
+to the server through REST. Select the Tree or Table data model with the
+`model` connection option.
 
 [![CI](https://github.com/iotdb-ecosystem/crown-iotdb-client/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iotdb-ecosystem/crown-iotdb-client/actions/workflows/ci.yml)
 
 ## What it does
 
-- Maps one `Model` subclass to one IoTDB device, its ordinary fields to
-  measurements, and its `PrimaryKeyField` to the `time` column.
-- Compiles selects, inserts and `CREATE TIMESERIES` DDL, escapes every
-  parameter, then posts the SQL to `POST /rest/v2/query` for reads and to
-  `POST /rest/v2/nonQuery` for writes and DDL.
+- In Tree mode, maps one `Model` subclass to one device and its
+  `PrimaryKeyField` to the timestamp. In Table mode, maps a model to one table;
+  fields declared in `Meta` become tag columns and ordinary fields become field
+  columns.
+- Compiles selects, inserts and schema DDL, escapes every parameter, and sends
+  requests to the REST endpoint for the selected model.
 - Authenticates with HTTP Basic auth, honours `https`/`verify`/`timeout`, and
   converts Python `datetime` values to UTC epoch numbers at the configured
   `timestamp_precision` (`ms`, `us` or `ns`).
@@ -22,15 +24,14 @@ to the server through the REST v2 API using the Tree data model.
 
 | Component | Supported |
 | --- | --- |
-| Apache IoTDB server | 2.0.x with the REST v2 service enabled (default port `18080`) |
-| Data model | Tree (`root.<database>.<device>.<measurement>`) |
-| Protocol | HTTP REST v2: `/rest/v2/query` and `/rest/v2/nonQuery`, Basic auth |
+| Apache IoTDB server | 2.0.x with the relevant REST service enabled (default port `18080`) |
+| Data model | Tree (`root.<database>.<device>.<measurement>`) and Table |
+| Protocol | HTTP REST v2 for Tree, Table REST v1 for Table, Basic auth |
 | Python | 3.9 and 3.12 (both run in CI) |
 
-The only runtime dependency is `requests>=2.23.0`. The Table data model and
-transactions spanning several REST requests are not implemented: the server
-commits each accepted write immediately, so `commit()` and `rollback()` cannot
-undo it.
+The only runtime dependency is `requests>=2.23.0`. Transactions spanning
+several REST requests are not implemented: the server commits each accepted
+write immediately, so `commit()` and `rollback()` cannot undo it.
 
 ## Build
 
@@ -59,8 +60,9 @@ asserted field by field.
 
 ## Configuration
 
-`IoTDBDatabase(database, **options)`; `database` is a Tree path such as
-`root.sg` and every model device is created below it.
+`IoTDBDatabase(database, **options)`; use a Tree path such as `root.sg` in Tree
+mode or the selected database name in Table mode. Each model maps to a device
+or table according to `model`.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -72,11 +74,12 @@ asserted field by field.
 | `verify` | `True` | TLS certificate verification |
 | `timestamp_precision` | `ms` | `ms`, `us` or `ns`; must match the server |
 | `row_limit` | `10000` | Sent with queries when positive; `-1` omits it |
+| `model` | `tree` | `tree` or `table` |
 
 ```python
 db = IoTDBDatabase('root.sg', host='127.0.0.1', port=18080,
                    user='root', passwd='root', timeout=10,
-                   timestamp_precision='ms', row_limit=-1)
+                   timestamp_precision='ms', row_limit=-1, model='tree')
 ```
 
 ## Usage

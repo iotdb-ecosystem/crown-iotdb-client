@@ -148,7 +148,7 @@ class Cursor(list):
         if query_result:
             self.head, self.data_types, self.data = self._query_rows(
                 response, time_column=time_column, device_path=device_path,
-                precision=self.conn.timestamp_precision)
+                precision=self.conn.timestamp_precision, model=self.conn.model)
             self.rowcount = len(self.data)
         else:
             # Keep Crown's existing DDL/DML convention: successful writes are [[0]].
@@ -166,11 +166,33 @@ class Cursor(list):
         return True
 
     @staticmethod
-    def _query_rows(response, time_column=None, device_path=None, precision="ms"):
+    def _query_rows(response, time_column=None, device_path=None, precision="ms",
+                    model="tree"):
         columns = list(response.get("column_names") or response.get("expressions") or [])
         data_types = list(response.get("data_types") or [])
         timestamps = list(response.get("timestamps") or [])
         values = list(response.get("values") or [])
+
+        if model == "table":
+            rows = []
+            for source_row in values:
+                row = list(source_row)
+                for index, value in enumerate(row):
+                    kind = str(data_types[index]).upper() if index < len(data_types) else ""
+                    if kind == "TIMESTAMP":
+                        row[index] = _as_datetime(value, precision)
+                    elif kind == "DATE":
+                        row[index] = _as_datetime(value, precision)
+                    elif kind != "STRING" and isinstance(value, str) and value.lower() == "null":
+                        row[index] = None
+                    elif kind in ("INT32", "INT64") and value is not None:
+                        row[index] = int(value)
+                    elif kind in ("FLOAT", "DOUBLE") and value is not None:
+                        row[index] = float(value)
+                    elif kind == "BOOLEAN" and isinstance(value, str):
+                        row[index] = value.lower() == "true"
+                rows.append(row)
+            return columns, data_types, rows
 
         time_names = {"time"}
         if time_column:
@@ -226,7 +248,7 @@ class Cursor(list):
 
 class Connection(object):
     def __init__(self, base_url, user, passwd, timeout, verify, timestamp_precision,
-                 row_limit, session=None):
+                 row_limit, model="tree", database=None, session=None):
         self.base_url = base_url.rstrip("/")
         self.user = user
         self.passwd = passwd
@@ -234,6 +256,8 @@ class Connection(object):
         self.verify = verify
         self.timestamp_precision = timestamp_precision
         self.row_limit = row_limit
+        self.model = model
+        self.database = database
         self.session = session or requests.Session()
 
     def execute_sql(self, sql):
@@ -241,6 +265,10 @@ class Connection(object):
         path = "query" if sql.lstrip().upper().startswith(query_prefixes) else "nonQuery"
         url = "{}/{}".format(self.base_url, path)
         body = {"sql": sql}
+        statement = sql.lstrip().upper()
+        if self.model == "table" and self.database and not statement.startswith(
+                ("CREATE DATABASE", "DROP DATABASE", "SHOW DATABASES")):
+            body["database"] = self.database
         if path == "query" and self.row_limit > 0:
             body["row_limit"] = self.row_limit
         response = self.session.post(
@@ -281,19 +309,23 @@ class Connection(object):
 class IoTDBRest(object):
     def connect(self, database, host="localhost", port=18080, user="root", passwd="root",
                 timeout=10, verify=True, https=False, timestamp_precision="ms",
-                row_limit=10000, session=None, **kwargs):
+                row_limit=10000, model="tree", session=None, **kwargs):
         if kwargs:
             unknown = ", ".join(sorted(kwargs))
             raise TypeError("Unexpected IoTDB connection option(s): {}".format(unknown))
+        model = str(model).lower()
+        if model not in ("tree", "table"):
+            raise ValueError("model must be tree or table")
         timestamp_precision = str(timestamp_precision).lower()
         if timestamp_precision not in _PRECISION_UNITS:
             raise ValueError("timestamp_precision must be one of ms, us, or ns")
         if not isinstance(row_limit, int) or row_limit < -1:
             raise ValueError("row_limit must be -1 or a non-negative integer")
         scheme = "https" if https else "http"
-        base_url = "{}://{}:{}/rest/v2".format(scheme, host, port)
+        endpoint = "/rest/v2" if model == "tree" else "/rest/table/v1"
+        base_url = "{}://{}:{}{}".format(scheme, host, port, endpoint)
         return Connection(base_url, user, passwd, timeout, verify, timestamp_precision,
-                          row_limit, session=session)
+                          row_limit, model=model, database=database, session=session)
 
 
 iotdb_rest = IoTDBRest()

@@ -5,7 +5,8 @@ import uuid
 import pytest
 import requests
 
-from crown import FloatField, IoTDBDatabase, Model, NCharField, PrimaryKeyField
+from crown import (FloatField, IntegerField, IoTDBDatabase, Model, NCharField,
+                   PrimaryKeyField)
 from crown.eng_iotdbrest import Connection, IoTDBError, IoTDBRest
 from crown.query import InsertQuery, Param
 
@@ -223,6 +224,74 @@ def test_adapter_rejects_tag_fields_in_tree_model():
     db = IoTDBDatabase("root.sg")
     with pytest.raises(NotImplementedError, match="database options"):
         db.alter_database(keep=30)
+
+
+def test_table_rest_route_and_database_context():
+    session = FakeSession([FakeResponse({"code": 200, "column_names": [],
+                                         "data_types": [], "timestamps": [],
+                                         "values": []})])
+    conn = IoTDBRest().connect("telemetry", model="table", session=session)
+
+    conn.execute_sql("SHOW TABLES")
+
+    url, options = session.calls[0]
+    assert url.endswith("/rest/table/v1/query")
+    assert options["json"] == {"sql": "SHOW TABLES", "database": "telemetry",
+                               "row_limit": 10000}
+
+
+def test_table_model_schema_insert_select_and_row_mapping():
+    session = FakeSession([
+        FakeResponse({"code": 200, "message": "ok"}),
+        FakeResponse({"code": 200, "column_names": ["Database"],
+                      "data_types": ["STRING"], "timestamps": [],
+                      "values": [["telemetry"]]}),
+        FakeResponse({"code": 200, "message": "ok"}),
+        FakeResponse({"code": 200, "column_names": ["TableName"],
+                      "data_types": ["STRING"], "timestamps": [],
+                      "values": [["sensor"]]}),
+        FakeResponse({"code": 200, "message": "ok"}),
+        FakeResponse({"code": 200, "column_names": ["ts", "site", "temperature"],
+                      "data_types": ["TIMESTAMP", "INT32", "FLOAT"],
+                      "timestamps": [],
+                      "values": [[1700000000000, 7, 21.5]]}),
+    ])
+    db = IoTDBDatabase("telemetry", model="table", session=session)
+
+    class Sensor(Model):
+        temperature = FloatField()
+
+        class Meta:
+            database = db
+            db_table = "sensor"
+            site = IntegerField()
+
+    db.connect()
+    assert Sensor.create_table(safe=True)
+    assert Sensor.table_exists()
+    assert Sensor.insert(temperature=21.5, site=7)
+    row = Sensor.select().where(Sensor.site == 7).order_by(
+        Sensor.temperature.desc()).one()
+
+    assert row.ts == datetime.datetime(2023, 11, 14, 22, 13, 20,
+                                       tzinfo=datetime.timezone.utc)
+    assert row.site == 7
+    assert row.temperature == 21.5
+    requests_made = session.calls
+    assert requests_made[0][1]["json"]["sql"] == "CREATE DATABASE telemetry"
+    assert "database" not in requests_made[0][1]["json"]
+    assert requests_made[2][1]["json"]["sql"] == (
+        "CREATE TABLE IF NOT EXISTS sensor "
+        "(time TIMESTAMP TIME, site INT32 TAG, temperature FLOAT FIELD)"
+    )
+    assert requests_made[4][1]["json"]["sql"].startswith(
+        "INSERT INTO sensor(time, temperature, site) VALUES ("
+    )
+    assert requests_made[4][1]["json"]["database"] == "telemetry"
+    assert requests_made[5][1]["json"]["sql"] == (
+        "SELECT time AS ts, temperature, site FROM sensor "
+        "WHERE (site = 7) ORDER BY temperature DESC LIMIT 1"
+    )
 
 
 def test_mocked_crown_storage_group_schema_write_and_read_workflow():
