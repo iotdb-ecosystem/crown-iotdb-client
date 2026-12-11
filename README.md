@@ -120,11 +120,7 @@ drops the database, so a passing run means the documented API really works again
 Independent project. Maintained here; contributions and adoption inquiries are
 welcome.
 
-## Provenance
-
-This project is the Apache IoTDB counterpart of [`machine-w/crown`](https://github.com/machine-w/crown), a TDengine ORM provider integration. Upstream is licensed under MIT; any upstream code adapted for IoTDB remains under that license. Attribution is recorded in [NOTICE](NOTICE).
-
 ## License
 
 Apache-2.0 - see [LICENSE](LICENSE). Derived from the crown ORM by 'machine'
-(2020, MIT); see [NOTICE](NOTICE) and licenses/MIT.txt.
+(2020, MIT); see [COPYRIGHT](COPYRIGHT) and licenses/MIT.txt.

@@ -1,8 +1,6 @@
-Crown IoTDB Client
+Portions of this project are derived from https://github.com/machine-w/crown, licensed under MIT; the original copyright notices are retained in the upstream repository.
 
 This product includes ORM code derived from an MIT-licensed project,
 Copyright (c) 2020 machine.
 
 The upstream MIT license text is reproduced verbatim in licenses/MIT.txt.
-
-This product includes software developed at https://github.com/machine-w/crown (MIT).

@@ -101,11 +101,7 @@ db.close()
 
 独立项目。在此维护；欢迎贡献与商谈采用事宜。
 
-## 上游来源
-
-本项目是 [`machine-w/crown`](https://github.com/machine-w/crown) 的 Apache IoTDB 对应实现，该上游是面向 TDengine 的 ORM 集成。上游采用 MIT 协议，本项目改编自上游的部分沿用该协议，署名见 [NOTICE](NOTICE)。
-
 ## 许可证
 
 Apache-2.0，详见 [LICENSE](LICENSE)。本项目源自 'machine' 于 2020 年开发的 crown
-ORM（MIT），详见 [NOTICE](NOTICE) 与 licenses/MIT.txt。
+ORM（MIT），详见 [COPYRIGHT](COPYRIGHT) 与 licenses/MIT.txt。
